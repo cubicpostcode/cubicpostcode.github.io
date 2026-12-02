@@ -465,6 +465,8 @@ renderFrame(0); /* LITE: paused on load — press SPACE to play, so the browser 
 html:fullscreen, html:fullscreen body, html.f11, html.f11 body { scrollbar-width: none !important; -ms-overflow-style: none !important; }
 html:fullscreen::-webkit-scrollbar, html:fullscreen body::-webkit-scrollbar, html.f11::-webkit-scrollbar, html.f11 body::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 html:fullscreen ::-webkit-scrollbar, html.f11 ::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+html.f11, html.f11 body, html.f11 * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+html.f11 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 </style>
 
 
@@ -655,11 +657,13 @@ html:fullscreen ::-webkit-scrollbar, html.f11 ::-webkit-scrollbar { display: non
 (function(){
   function updateF11(){
     var isFs = !!document.fullscreenElement;
-    // Real F11: no browser chrome, so inner == outer, and outer fills the whole screen.
-    // Maximised windowed mode looks similar by size, but still has tabs/address bar, so inner < outer — correctly NOT F11.
-    var isF11 = (window.outerWidth > 0 && window.outerHeight > 0 &&
-                 window.innerWidth === window.outerWidth && window.innerHeight === window.outerHeight &&
-                 window.outerWidth >= screen.width - 2 && window.outerHeight >= screen.height - 2);
+    // F11 detection must NOT use inner==outer: a visible scrollbar itself makes inner < outer,
+    // so that check deadlocks (scrollbar -> not F11 -> scrollbar stays -> not F11...).
+    // Use OUTER size instead — the scrollbar cannot change outer size.
+    // F11: outer fills the whole screen. Windowed (even maximised): outer is smaller by the OS chrome / taskbar,
+    // or inner is smaller by the browser chrome. Outer fills screen => F11.
+    // Only outer == full screen counts. Maximised windowed has outer == avail (< screen, taskbar visible) -> NOT F11.
+    var isF11 = (window.outerWidth >= screen.width - 2 && window.outerHeight >= screen.height - 2);
     document.documentElement.classList.toggle('f11', !!(isFs || isF11));
   }
   window.addEventListener('resize', updateF11);
